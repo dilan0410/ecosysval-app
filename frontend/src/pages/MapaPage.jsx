@@ -1,7 +1,4 @@
-// src/pages/MapaPage.jsx
-/**
- * MAPA / POSICIÓN EN EL SISTEMA (ECOSYSVAL)
- */
+// frontend/src/pages/MapaPage.jsx
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -16,6 +13,8 @@ import {
   Search,
   Loader2,
   AlertCircle,
+  Download,
+  FilterX
 } from "lucide-react";
 import Mapa from "../components/Mapa";
 import FormularioComercioModal from "../components/FormularioComercioModal";
@@ -23,6 +22,7 @@ import VistaSolicitudModal from "../components/VistaSolicitudModal";
 import Layout from "../components/Layout";
 import { useTheme } from "../components/ThemeProvider";
 import { useMapaRecomendaciones, normalizarArray } from "../hooks/useMapaRecomendaciones";
+import { toast } from "sonner";
 
 const COORDENADAS_ESTADOS = {
   "aguascalientes": { lat: 21.8818, lng: -102.2915 },
@@ -95,8 +95,6 @@ export default function MapaPage() {
   const [openBenefitIndex, setOpenBenefitIndex] = useState(null);
   const [empresaSeleccionada, setEmpresaSeleccionada] = useState(null);
   const [showFormularioComercio, setShowFormularioComercio] = useState(false);
-  const [solicitudActual, setSolicitudActual] = useState(null);
-  const [showVistaSolicitud, setShowVistaSolicitud] = useState(false);
 
   const {
     data,
@@ -111,15 +109,13 @@ export default function MapaPage() {
   const infoMensaje = data?.infoMensaje || null;
   const error = queryError ? queryError.message || t("map.demoBody") : null;
 
-  const listaBase = empresasReales;
-
   const comprasRealizadas = 1;
   const ventasRealizadas = 2;
   const restantesPlatino = 2;
 
   const empresasFiltradas = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return listaBase.filter((e) => {
+    return empresasReales.filter((e) => {
       const coincideTipo = filterTipo === "Ambos" ? true : e.tipo === filterTipo;
       const coincideSearch =
         !term ||
@@ -131,11 +127,79 @@ export default function MapaPage() {
         (e.categoria || "").toLowerCase().includes(term);
       return coincideTipo && coincideSearch;
     });
-  }, [filterTipo, search, listaBase]);
+  }, [filterTipo, search, empresasReales]);
 
   const sociosPotenciales = empresasFiltradas.length;
+ 
+  // funcionalidad: Exportar a CSV/Excel Optimizado
 
-  // Garantiza que FormularioComercioModal reciba ARRAYS reales
+  const handleExportCSV = () => {
+    if (empresasFiltradas.length === 0) {
+      toast.error(t("map.noDataToExport") || "No hay empresas para exportar");
+      return;
+    }
+
+    // Limpia textos y elimina saltos de línea para que las celdas queden limpias
+    const cleanCell = (val) => {
+      if (val === null || val === undefined) return "";
+      return String(val).replace(/\r?\n|\r/g, " ").trim();
+    };
+
+    const headers = [
+      "ID",
+      "Razón Social",
+      "Tipo de Relación",
+      "Código SCIAN",
+      "Productos/Servicios",
+      "Ciudad",
+      "Estado"
+    ];
+
+    const rows = empresasFiltradas.map((e) => {
+      const prods = limpiarTexto(e.sector || e.productos);
+      return [
+        e.id,
+        cleanCell(e.nombre),
+        cleanCell(e.tipo),
+        cleanCell(e.sector),
+        cleanCell(prods),
+        cleanCell(e.ciudad),
+        cleanCell(e.estado)
+      ].join("\t"); // Separador Tabulador (\t) para columnas en Excel
+    });
+
+    // Unimos los encabezados y las filas con saltos de línea
+    const tsvString = headers.join("\t") + "\r\n" + rows.join("\r\n");
+
+    // Convertimos a UTF-16LE binario con Byte Order Mark (BOM: 0xFF, 0xFE)
+    const buffer = new ArrayBuffer(2 + tsvString.length * 2);
+    const view = new DataView(buffer);
+    
+    // Firma BOM para UTF-16LE
+    view.setUint16(0, 0xFEFF, true);
+
+    for (let i = 0; i < tsvString.length; i++) {
+      view.setUint16(2 + i * 2, tsvString.charCodeAt(i), true);
+    }
+
+    const blob = new Blob([buffer], { type: "text/csv;charset=utf-16le;" });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute(
+      "download",
+      `Leads_Ecosysval_${new Date().toISOString().split("T")[0]}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast.success("Leads exportados correctamente", {
+      icon: <Download className="w-4 h-4" />
+    });
+  };
+
   const handleConectar = (empresa) => {
     const prods = empresa.productosLista && empresa.productosLista.length > 0
       ? empresa.productosLista
@@ -160,11 +224,14 @@ export default function MapaPage() {
     setShowFormularioComercio(true);
   };
 
-  const handleFormularioEnviado = (datosSolicitud) => {
-    // La Empresa A solo cierra el modal de envío.
-    // La vista con "Aceptar/Rechazar" le aparecerá a la Empresa B en sus notificaciones.
+  const handleFormularioEnviado = () => {
     setShowFormularioComercio(false);
     setEmpresaSeleccionada(null);
+  };
+
+  const handleLimpiarFiltros = () => {
+    setSearch("");
+    setFilterTipo("Ambos");
   };
 
   return (
@@ -188,11 +255,17 @@ export default function MapaPage() {
             )}
           </div>
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-border bg-surface/60 backdrop-blur-xl shadow-pro px-4 py-2">
-              <Users className="w-4 h-4 text-muted" />
-              <span className="text-sm text-muted">{t("map.results")}:</span>
-              <span className="text-sm font-extrabold text-accent">{sociosPotenciales}</span>
-            </div>
+            
+            {/* BOTÓN: Exportar Leads (Alineado al tema de la app) */}
+            <button
+              onClick={handleExportCSV}
+              disabled={loading || sociosPotenciales === 0}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-border bg-surface/60 hover:bg-surface text-text backdrop-blur-xl shadow-pro px-4 py-2 transition disabled:opacity-50"
+            >
+              <Download className="w-4 h-4 text-accent" />
+              <span className="text-sm font-bold">{t("Exportar CSV") || "Exportar CSV"}</span>
+            </button>
+
             <div className="inline-flex rounded-full border border-border bg-surface/60 backdrop-blur-xl shadow-pro p-1">
               <button
                 onClick={() => setViewMode("map")}
@@ -218,42 +291,28 @@ export default function MapaPage() {
           </div>
         </div>
 
-        {/* Banner error */}
+        {/* Banner error e infoMensaje */}
         {error && (
           <div className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
             <div className="flex-1">
               <p className="text-sm font-semibold text-amber-300">{t("map.demoTitle")}</p>
               <p className="text-xs text-amber-200/80 mt-1">{t("map.demoBody")} {error}</p>
-              <button
-                onClick={() => refetch()}
-                className="mt-2 text-xs px-3 py-1 rounded-full bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 transition"
-              >
+              <button onClick={() => refetch()} className="mt-2 text-xs px-3 py-1 rounded-full bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 transition">
                 {t("common.retry")}
               </button>
             </div>
           </div>
         )}
 
-        {/* Banner info/warning */}
         {infoMensaje && !error && (
-          <div className={`mb-4 rounded-2xl border p-4 flex items-start gap-3 ${
-            infoMensaje.tipo === "warning"
-              ? "border-yellow-500/30 bg-yellow-500/10"
-              : "border-blue-500/30 bg-blue-500/10"
-          }`}>
-            <AlertCircle className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
-              infoMensaje.tipo === "warning" ? "text-yellow-500" : "text-blue-500"
-            }`} />
+          <div className={`mb-4 rounded-2xl border p-4 flex items-start gap-3 ${infoMensaje.tipo === "warning" ? "border-yellow-500/30 bg-yellow-500/10" : "border-blue-500/30 bg-blue-500/10"}`}>
+            <AlertCircle className={`w-5 h-5 flex-shrink-0 mt-0.5 ${infoMensaje.tipo === "warning" ? "text-yellow-500" : "text-blue-500"}`} />
             <div className="flex-1">
-              <p className={`text-sm font-semibold ${
-                infoMensaje.tipo === "warning" ? "text-yellow-300" : "text-blue-300"
-              }`}>
+              <p className={`text-sm font-semibold ${infoMensaje.tipo === "warning" ? "text-yellow-300" : "text-blue-300"}`}>
                 {infoMensaje.tipo === "warning" ? t("map.warning") : t("map.info")}
               </p>
-              <p className={`text-xs mt-1 ${
-                infoMensaje.tipo === "warning" ? "text-yellow-200/80" : "text-blue-200/80"
-              }`}>
+              <p className={`text-xs mt-1 ${infoMensaje.tipo === "warning" ? "text-yellow-200/80" : "text-blue-200/80"}`}>
                 {infoMensaje.texto}
               </p>
             </div>
@@ -317,6 +376,7 @@ export default function MapaPage() {
                 </div>
               </section>
             )}
+            
             {(viewMode === "map" || viewMode === "list") && (
               <section
                 className={`rounded-3xl border border-border bg-surface/60 backdrop-blur-xl shadow-pro overflow-hidden ${
@@ -333,15 +393,14 @@ export default function MapaPage() {
                   </span>
                 </div>
                 <div className="p-4 pr-2 max-h-[560px] overflow-y-auto">
-                  {empresasFiltradas.length > 0 ? (
-                    <ListaEmpresas empresas={empresasFiltradas} onConectar={handleConectar} theme={theme} t={t} />
-                  ) : (
-                    <div className="p-10 text-center text-muted">
-                      <Users className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                      <p className="font-semibold">{t("map.noResults")}</p>
-                      <p className="text-sm mt-1">No hay empresas registradas que coincidan con tu búsqueda</p>
-                    </div>
-                  )}
+                  <ListaEmpresas 
+                    empresas={empresasFiltradas} 
+                    onConectar={handleConectar} 
+                    theme={theme} 
+                    t={t} 
+                    onClear={handleLimpiarFiltros}
+                    isFiltering={search !== "" || filterTipo !== "Ambos"}
+                  />
                 </div>
               </section>
             )}
@@ -390,18 +449,13 @@ export default function MapaPage() {
           onSuccess={handleFormularioEnviado}
         />
       )}
-      {showVistaSolicitud && solicitudActual && (
-        <VistaSolicitudModal
-          solicitud={solicitudActual}
-          onClose={() => {
-            setShowVistaSolicitud(false);
-            setSolicitudActual(null);
-          }}
-        />
-      )}
     </Layout>
   );
 }
+
+// ----------------------------------------------------
+// UI COMPONENTS
+// ----------------------------------------------------
 
 function Chip({ label, active, onClick }) {
   return (
@@ -445,13 +499,40 @@ function StatCard({ icon: Icon, value, label, compact = false, highlight = false
   );
 }
 
-function ListaEmpresas({ empresas, onConectar, theme, t }) {
+function ListaEmpresas({ empresas, onConectar, theme, t, onClear, isFiltering }) {
+  
+  // empty state amigable
+  
   if (!empresas || empresas.length === 0) {
     return (
-      <div className="p-10 text-center text-muted">
-        <Users className="w-12 h-12 mx-auto mb-3 opacity-50" />
-        <p className="font-semibold">{t("map.noResults")}</p>
-        <p className="text-sm mt-1">No hay empresas registradas que coincidan con tu búsqueda</p>
+      <div className="p-10 flex flex-col items-center justify-center text-center border border-dashed border-border rounded-2xl bg-surface/30">
+        <div className="h-16 w-16 bg-surface border border-border rounded-2xl flex items-center justify-center mb-4">
+          {isFiltering ? (
+            <Search className="w-8 h-8 text-muted" />
+          ) : (
+            <Users className="w-8 h-8 text-muted" />
+          )}
+        </div>
+        
+        <h3 className="text-lg font-bold text-text mb-2">
+          {isFiltering ? "No se encontraron coincidencias" : t("map.noResults")}
+        </h3>
+        
+        <p className="text-sm text-muted max-w-sm mb-6">
+          {isFiltering 
+            ? "No hay empresas que coincidan con los filtros actuales. Intenta usar otros términos de búsqueda." 
+            : "Aún no hay empresas en nuestro ecosistema que coincidan con tu código SCIAN. Vuelve pronto o invita a tus socios."}
+        </p>
+        
+        {isFiltering && (
+          <button 
+            onClick={onClear}
+            className="inline-flex items-center gap-2 bg-accent text-slate-900 px-5 py-2.5 rounded-full text-sm font-bold hover:brightness-95 transition shadow-pro"
+          >
+            <FilterX className="w-4 h-4" />
+            Limpiar Filtros
+          </button>
+        )}
       </div>
     );
   }
@@ -494,12 +575,10 @@ function ListaEmpresas({ empresas, onConectar, theme, t }) {
                 </div>
                 <h3 className="mt-1 font-semibold text-text truncate">{e.nombre}</h3>
                 
-                {/* SECTOR / PRODUCTOS */}
                 <p className="text-sm text-text/80 mt-1">
                   <span className="text-muted">{t("map.sector")}:</span> {prodTexto || 'No especificado'}
                 </p>
                 
-                {/* SERVICIOS */}
                 {servTexto && servTexto !== 'No especificado' && (
                   <p className="text-sm text-text/80">
                     <span className="text-muted">{t("map.category")}:</span> {servTexto}
