@@ -148,7 +148,7 @@ export default function FormularioComercioModal({ empresaTarget, onClose, onSucc
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = async (e) => {
+   const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!formData.cantidad || Number(formData.cantidad) <= 0) {
@@ -164,7 +164,6 @@ export default function FormularioComercioModal({ empresaTarget, onClose, onSucc
       return;
     }
 
-    // Función auxiliar para recortar textos y evitar error VARCHAR(255)
     const cut = (str, max = 240) => {
       const val = String(str || "").trim();
       return val.length > max ? val.slice(0, max - 3) + "..." : val;
@@ -172,31 +171,45 @@ export default function FormularioComercioModal({ empresaTarget, onClose, onSucc
 
     setLoading(true);
 
-    let emisorNombre = "Tu empresa";
+    let emisorNombre = null;
     let emisorUserId = null;
     let emisorEmpresaId = null;
+
     try {
       const u = JSON.parse(localStorage.getItem("user") || "{}");
-      emisorNombre = u?.empresa?.razonSocial || u?.name || "Tu empresa";
       emisorUserId = u?.id || null;
       emisorEmpresaId = u?.empresa?.id || null;
+      emisorNombre = u?.empresa?.razonSocial || null;
     } catch (_) {}
+
+    // Si no hay razón social en localStorage, pedirla a la API
+    if (!emisorNombre || !emisorEmpresaId) {
+      try {
+        const res = await api.get("/empresas/mi-empresa");
+        emisorNombre = res.data?.razonSocial || emisorNombre;
+        emisorEmpresaId = res.data?.id || emisorEmpresaId;
+        if (res.data?.userId) emisorUserId = res.data.userId;
+      } catch (err) {
+        console.warn("No se pudo obtener mi-empresa:", err);
+      }
+    }
+
+    if (!emisorNombre) emisorNombre = "Tu empresa";
 
     const destinoId = empresaTarget?.id || empresaTarget?.empresaId || null;
 
-    // Payload limpio alineado a la tabla solicitud_comercio
     const payload = {
-      transaccion: formData.transaccion,           // 'compra' | 'venta'
-      tipoItem: formData.tipoItem,                 // 'producto' | 'servicio'
+      transaccion: formData.transaccion,
+      tipoItem: formData.tipoItem,
       cantidad: Number(formData.cantidad),
       producto: cut(formData.producto, 240),
       unidad: formData.unidad || "Ninguna",
-      descripcion: formData.descripcion.trim(),    // En BD es TEXT (ilimitado)
+      descripcion: formData.descripcion.trim(),
 
       empresaDestino: cut(nombreEmpresa, 240),
       empresaDestinoId: destinoId ? Number(destinoId) : null,
 
-      empresaEmisora: cut(emisorNombre, 240),
+      empresaEmisora: cut(emisorNombre, 240), // razón social
       empresaEmisoraId: emisorUserId ? Number(emisorUserId) : null,
 
       status: "pendiente",
@@ -204,7 +217,6 @@ export default function FormularioComercioModal({ empresaTarget, onClose, onSucc
 
     try {
       const { data } = await api.post("/solicitudes-comercio", payload);
-
       toast.success(`Solicitud enviada a ${nombreEmpresa}`);
       onSuccess?.(data || payload);
       onClose?.();

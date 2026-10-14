@@ -130,75 +130,6 @@ export default function MapaPage() {
   }, [filterTipo, search, empresasReales]);
 
   const sociosPotenciales = empresasFiltradas.length;
- 
-  // funcionalidad: Exportar a CSV/Excel Optimizado
-
-  const handleExportCSV = () => {
-    if (empresasFiltradas.length === 0) {
-      toast.error(t("map.noDataToExport") || "No hay empresas para exportar");
-      return;
-    }
-
-    // Limpia textos y elimina saltos de línea para que las celdas queden limpias
-    const cleanCell = (val) => {
-      if (val === null || val === undefined) return "";
-      return String(val).replace(/\r?\n|\r/g, " ").trim();
-    };
-
-    const headers = [
-      "ID",
-      "Razón Social",
-      "Tipo de Relación",
-      "Código SCIAN",
-      "Productos/Servicios",
-      "Ciudad",
-      "Estado"
-    ];
-
-    const rows = empresasFiltradas.map((e) => {
-      const prods = limpiarTexto(e.sector || e.productos);
-      return [
-        e.id,
-        cleanCell(e.nombre),
-        cleanCell(e.tipo),
-        cleanCell(e.sector),
-        cleanCell(prods),
-        cleanCell(e.ciudad),
-        cleanCell(e.estado)
-      ].join("\t"); // Separador Tabulador (\t) para columnas en Excel
-    });
-
-    // Unimos los encabezados y las filas con saltos de línea
-    const tsvString = headers.join("\t") + "\r\n" + rows.join("\r\n");
-
-    // Convertimos a UTF-16LE binario con Byte Order Mark (BOM: 0xFF, 0xFE)
-    const buffer = new ArrayBuffer(2 + tsvString.length * 2);
-    const view = new DataView(buffer);
-    
-    // Firma BOM para UTF-16LE
-    view.setUint16(0, 0xFEFF, true);
-
-    for (let i = 0; i < tsvString.length; i++) {
-      view.setUint16(2 + i * 2, tsvString.charCodeAt(i), true);
-    }
-
-    const blob = new Blob([buffer], { type: "text/csv;charset=utf-16le;" });
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute(
-      "download",
-      `Leads_Ecosysval_${new Date().toISOString().split("T")[0]}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    toast.success("Leads exportados correctamente", {
-      icon: <Download className="w-4 h-4" />
-    });
-  };
 
   const handleConectar = (empresa) => {
     const prods = empresa.productosLista && empresa.productosLista.length > 0
@@ -255,17 +186,6 @@ export default function MapaPage() {
             )}
           </div>
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-            
-            {/* BOTÓN: Exportar Leads (Alineado al tema de la app) */}
-            <button
-              onClick={handleExportCSV}
-              disabled={loading || sociosPotenciales === 0}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-border bg-surface/60 hover:bg-surface text-text backdrop-blur-xl shadow-pro px-4 py-2 transition disabled:opacity-50"
-            >
-              <Download className="w-4 h-4 text-accent" />
-              <span className="text-sm font-bold">{t("Exportar CSV") || "Exportar CSV"}</span>
-            </button>
-
             <div className="inline-flex rounded-full border border-border bg-surface/60 backdrop-blur-xl shadow-pro p-1">
               <button
                 onClick={() => setViewMode("map")}

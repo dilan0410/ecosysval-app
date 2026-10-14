@@ -1,5 +1,6 @@
 // src/components/VistaSolicitudModal.jsx
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Building2, Send, XCircle, CheckCircle, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../api/axiosClient";
@@ -8,6 +9,7 @@ import { api } from "../api/axiosClient";
  * Vista de la EMPRESA B (receptora).
  */
 export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambiado }) {
+  const navigate = useNavigate();
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [razones, setRazones] = useState({
@@ -35,7 +37,8 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
           status: "aceptada",
         });
       }
-      toast.success("Solicitud de conexión aceptada.", {
+
+      toast.success("Solicitud aceptada. Redirigiendo al chat...", {
         style: {
           background: "#22c55e",
           color: "white",
@@ -44,8 +47,50 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
         },
         icon: <CheckCircle className="w-5 h-5 text-white" />,
       });
+
       onEstadoCambiado?.("aceptada");
       onClose?.();
+
+      const targetUserId =
+        solicitud.empresaEmisoraId ||
+        solicitud.empresaData?.userId ||
+        null;
+
+      let nombreEmpresaA =
+        solicitud.empresaEmisora ||
+        solicitud.empresaData?.razonSocial ||
+        null;
+
+      try {
+        // 1) Si el string guardado parece ser user name, buscar empresa por userId
+        if (targetUserId) {
+          const res = await api.get("/empresas");
+          const lista = Array.isArray(res.data) ? res.data : res.data?.data || [];
+          const emp = lista.find(
+            (e) => Number(e.userId) === Number(targetUserId)
+          );
+          if (emp?.razonSocial) {
+            nombreEmpresaA = emp.razonSocial;
+          }
+        }
+      } catch (err) {
+        console.warn("No se pudo resolver razón social del emisor:", err);
+      }
+
+      if (!nombreEmpresaA) nombreEmpresaA = "su empresa";
+
+      const productoTxt = solicitud.producto || "su producto/servicio";
+      const tipoTxt = solicitud.transaccion || "compra";
+
+      const msgBase = `Hola equipo de ${nombreEmpresaA}, hemos aceptado su solicitud de ${tipoTxt} referente a: ${productoTxt}. ¿Podemos coordinar los detalles?`;
+
+      navigate("/mensajes", {
+        state: {
+          targetUserId,
+          targetName: nombreEmpresaA,
+          prefilledMessage: msgBase,
+        },
+      });
     } catch (error) {
       console.error("Error al aceptar solicitud:", error);
       toast.error("Error al procesar la respuesta.");

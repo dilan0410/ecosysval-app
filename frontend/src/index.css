@@ -2,23 +2,55 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ===== Tema global (claro/oscuro) ===== */
-html,
-body {
-  background-color: rgb(var(--bg));
-  color: rgb(var(--text));
-  min-height: 100vh;
+/* ===== Scroll NATIVO de la ventana */
+html {
+  height: 100%;
+  overflow-x: hidden;
 }
 
-/* ✅ Fondo de imagen dependiente del tema */
 body {
+  min-height: 100%;
+  margin: 0;
+  overflow-x: hidden;
+  background-color: rgb(var(--bg));
+  color: rgb(var(--text));
   background-image: var(--bg-image);
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
   background-repeat: no-repeat;
+  /* NO overflow:hidden aquí */
+}
+
+#root {
+  min-height: 100%;
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 * {
   border-color: rgb(var(--border));
+}
+
+/* ===== Solo el menú izquierdo usa scrollbar custom fina ===== */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);  
+  border-radius: 999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
 }

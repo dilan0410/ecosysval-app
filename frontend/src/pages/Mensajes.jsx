@@ -1,6 +1,6 @@
 // src/pages/Mensajes.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next"; // i18n
 import Layout from "../components/Layout";
@@ -124,6 +124,8 @@ export default function Mensajes() {
   const [busquedaEmpresa, setBusquedaEmpresa] = useState("");
   const [empresasEncontradas, setEmpresasEncontradas] = useState([]);
   const [loadingEmpresas, setLoadingEmpresas] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const me = useMemo(() => {
     try {
@@ -135,21 +137,35 @@ export default function Mensajes() {
 
   useEffect(() => {
     const c = searchParams.get("c");
-    const userId = searchParams.get("userId");
+    const userIdParam = searchParams.get("userId");
+    const state = location.state || {};
 
+    // A) Conversación ya existente por query
     if (c) {
       const id = parseInt(c, 10);
       if (!Number.isNaN(id)) seleccionarConversacion(id);
       return;
     }
 
-    if (userId) {
-      const id = parseInt(userId, 10);
+    // B) Prefill del mensaje (siempre que venga en state)
+    if (state.prefilledMessage) {
+      setTexto(String(state.prefilledMessage));
+    }
+
+    // C) Iniciar / abrir chat con el usuario destino
+    const targetId = state.targetUserId || userIdParam;
+    if (targetId) {
+      const id = parseInt(targetId, 10);
       if (!Number.isNaN(id)) {
-        iniciarConversacion(id).catch(() => {
-          toast.error(t("messages.deleteError"));
-        });
-        setSearchParams({}, { replace: true });
+        iniciarConversacion(id)
+          .then(() => {
+            // Limpia state y query para que un F5 no vuelva a disparar todo
+            navigate("/mensajes", { replace: true, state: {} });
+            setSearchParams({}, { replace: true });
+          })
+          .catch(() => {
+            toast.error(t("messages.deleteError"));
+          });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

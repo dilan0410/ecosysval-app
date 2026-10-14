@@ -7,15 +7,9 @@ import { NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 
-/**
- * @param {boolean} isOpen
- * @param {function} onClose
- * @param {function} onItemClick
- */
 export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
   const { t } = useTranslation();
 
-  // Menú con keys i18n
   const menuItems = useMemo(
     () => [
       { labelKey: "nav.home", route: "/inicio", icon: "/icons/inicio.png" },
@@ -72,9 +66,9 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
 
       <aside
         className={`
-          fixed lg:sticky top-0 left-0 z-[3100] lg:z-auto
+          fixed lg:static top-0 left-0 z-[3100] lg:z-auto
           h-screen lg:h-full
-          w-72 lg:w-64
+          w-72 lg:w-full
           text-white overflow-hidden
           transition-transform duration-300 ease-in-out
           ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
@@ -82,17 +76,17 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
       >
         <div className="absolute inset-0 bg-gradient-to-b from-[#0b1220] via-[#0b1626] to-[#070c14]" />
         <div className="absolute inset-0 bg-white/4 backdrop-blur-md" />
-
         <div className="pointer-events-none absolute -top-24 -left-24 h-56 w-56 rounded-full bg-yellow-400/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -right-24 h-56 w-56 rounded-full bg-slate-300/10 blur-3xl" />
 
-        <div className="relative flex flex-col h-full py-6 px-3">
-          <div className="px-2 mb-4 flex items-center justify-between">
+        {/* Columna full height: header fijo + nav con scroll + tip fijo */}
+        <div className="relative flex flex-col h-full min-h-0 py-6 px-3">
+          {/* Logo */}
+          <div className="px-2 mb-4 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
               <div className="h-9 w-9 rounded-xl bg-yellow-400/15 border border-yellow-300/20 flex items-center justify-center">
                 <span className="text-yellow-200 font-black">E</span>
               </div>
-
               <div className="leading-tight">
                 <div className="text-sm font-bold tracking-wide">ECOSYSVAL</div>
                 <div className="text-[11px] text-white/55">{t("nav.ecosystem")}</div>
@@ -111,7 +105,8 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
             )}
           </div>
 
-          <nav className="flex-1 overflow-y-auto pr-1 space-y-1">
+          {/* ÚNICO scroll del menú izquierdo */}
+          <nav className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-1">
             {menuItems.map((item, idx) => {
               if (item.type === "divider") {
                 return (
@@ -149,7 +144,6 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
                           isActive ? "bg-yellow-300" : "bg-transparent",
                         ].join(" ")}
                       />
-
                       <div className="h-9 w-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center group-hover:bg-white/9 transition">
                         <img
                           src={icon}
@@ -161,11 +155,9 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
                           }}
                         />
                       </div>
-
                       <span className="text-sm text-white/80 group-hover:text-white transition">
                         {label}
                       </span>
-
                       <span
                         className={[
                           "ml-auto h-2 w-2 rounded-full transition",
@@ -179,25 +171,13 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
             })}
           </nav>
 
-          <div className="mt-4 px-2">
+          {/* Tip abajo, sin scroll propio */}
+          <div className="mt-4 px-2 shrink-0">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
               <div className="text-xs text-white/65">{t("nav.tip")}</div>
-              <div className="text-[12px] text-white/80 mt-1">
-                {t("nav.tipText")}
-              </div>
+              <div className="text-[12px] text-white/80 mt-1">{t("nav.tipText")}</div>
             </div>
           </div>
-
-          <div
-            className="absolute bottom-[-30px] left-0 w-full h-40 pointer-events-none"
-            style={{
-              backgroundImage: "url('/sidebar-pattern.png')",
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "center bottom",
-              backgroundSize: "150px",
-              opacity: 0.12,
-            }}
-          />
         </div>
       </aside>
     </>
