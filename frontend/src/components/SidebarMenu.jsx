@@ -15,6 +15,7 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
       { labelKey: "nav.home", route: "/inicio", icon: "/icons/inicio.png" },
       { labelKey: "nav.myPosts", route: "/profile", icon: "/icons/mis-publicaciones.png" },
       { labelKey: "nav.companyProfile", route: "/perfil", icon: "/icons/mi-perfil.png" },
+      { labelKey: "nav.mapPosition", route: "/mapa", icon: "/icons/mapa.png" },
       { labelKey: "nav.businessGroups", route: "/grupos", icon: "/icons/grupos-empresariales.png" },
       { labelKey: "nav.jobOffers", route: "/empleos", icon: "/icons/oferta-de-empleo.png" },
 
@@ -23,7 +24,6 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
       { labelKey: "nav.courses", route: "/cursos", icon: "/icons/cursos-certificaciones.png" },
       { labelKey: "nav.rewards", route: "/recompensas", icon: "/icons/recompensas.png" },
       { labelKey: "nav.worldTop", route: "/top-mundial", icon: "/icons/top-mundial.png" },
-      { labelKey: "nav.mapPosition", route: "/mapa", icon: "/icons/mapa.png" },
 
       { type: "divider", labelKey: "nav.business" },
 
