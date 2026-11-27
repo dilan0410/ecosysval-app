@@ -22,9 +22,16 @@ const PYTHON_API_URL =
 async function handleResponse(response) {
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(
-      errorData.detail || `Error ${response.status}: ${response.statusText}`
-    );
+    
+    // Extraer el mensaje si detail es un objeto estructurado o un string plano
+    let mensajeError = `Error ${response.status}: ${response.statusText}`;
+    if (typeof errorData.detail === "string") {
+      mensajeError = errorData.detail;
+    } else if (errorData.detail && typeof errorData.detail === "object") {
+      mensajeError = errorData.detail.mensaje || errorData.detail.causa || JSON.stringify(errorData.detail);
+    }
+
+    throw new Error(mensajeError);
   }
   return response.json();
 }
