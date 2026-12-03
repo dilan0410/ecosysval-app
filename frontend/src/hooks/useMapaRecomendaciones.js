@@ -104,9 +104,22 @@ function esScianValido(codigo) {
   return /^\d{2,6}$/.test(String(codigo).trim());
 }
 
-async function transformarDatosPython(datosPython) {
-  if (!datosPython) return [];
+function esMismaEmpresa(emp, miEmpresa) {
+  if (!emp || !miEmpresa) return false;
+  if (miEmpresa.id && String(emp.id) === String(miEmpresa.id)) return true;
+  if (miEmpresa.userId && emp.userId && String(emp.userId) === String(miEmpresa.userId)) return true;
+  if (miEmpresa.rfc && emp.rfc && String(emp.rfc).trim().toUpperCase() === String(miEmpresa.rfc).trim().toUpperCase()) return true;
 
+  const miNom = (miEmpresa.razonSocial || miEmpresa.nombre || "").trim().toLowerCase();
+  const empNom = (emp.razonSocial || emp.nombre || "").trim().toLowerCase();
+  if (miNom && empNom && (miNom === empNom || miNom.includes(empNom) || empNom.includes(miNom))) {
+    return true;
+  }
+  return false;
+}
+
+async function transformarDatosPython(datosPython, miEmpresa = null) {
+  if (!datosPython) return [];
   const empresas = [];
   const todosLosCodigos = [
     ...(datosPython.top_clientes || []).map((c) => c.codigo),
@@ -128,43 +141,41 @@ async function transformarDatosPython(datosPython) {
 
   const empresasPorScian = {};
   empresasReales.forEach((emp) => {
+    // Excluir la propia empresa desde la obtención
+    if (esMismaEmpresa(emp, miEmpresa)) return;
+
     if (!empresasPorScian[emp.sectorScian])
       empresasPorScian[emp.sectorScian] = [];
     empresasPorScian[emp.sectorScian].push(emp);
   });
 
-  // SOLO AGREGAR EMPRESAS REALES
+  // SOLO AGREGAR EMPRESAS REALES (EXCLUYENDO LA PROPIA)
   const pushSector = (lista, tipo, prefixReal) => {
     (lista || []).forEach((item) => {
       const delSector = empresasPorScian[item.codigo] || [];
-
       if (delSector.length > 0) {
         delSector.forEach((empresa) => {
-          // Normalización limpia de arrays
+          if (esMismaEmpresa(empresa, miEmpresa)) return;
+
           const arrProductos = normalizarArray(empresa.productos);
           const arrServicios = normalizarArray(empresa.servicios);
           const arrCategoria = normalizarArray(item.categoria);
-
           const productosStr =
             arrProductos.length > 0
               ? arrProductos.join(", ")
               : (empresa.sectorScian || "No especificado");
-
           const serviciosStr =
             arrServicios.length > 0
               ? arrServicios.join(", ")
               : "No especificado";
-
           const categoriaStr =
             arrCategoria.length > 0
               ? arrCategoria.join(", ")
               : (typeof item.categoria === "string"
                   ? item.categoria.replace(/^\[|\]$/g, "").replace(/^["']|["']$/g, "").trim()
                   : "");
-
           const sectorStr = empresa.sectorScian || "No especificado";
 
-          // Objeto empresaData normalizado para modals de comercio
           const empresaDataLimpia = {
             ...empresa,
             productos: arrProductos.length > 0 ? arrProductos : (productosStr !== "No especificado" ? [productosStr] : []),
@@ -213,12 +224,29 @@ async function fetchMapaData() {
   let sectorScian = null;
   let empresaExiste = true;
   let infoMensaje = null;
+  let miEmpresa = null;
 
   try {
     const empresaRes = await api.get("/empresas/mi-empresa");
-    sectorScian = empresaRes.data?.sectorScian;
+    miEmpresa = empresaRes.data || null;
+    sectorScian = miEmpresa?.sectorScian;
   } catch {
     empresaExiste = false;
+  }
+
+  // Respaldo por si miEmpresa está en localStorage
+  if (!miEmpresa) {
+    try {
+      miEmpresa = JSON.parse(
+        localStorage.getItem("miEmpresa") ||
+          localStorage.getItem("empresa") ||
+          "null"
+      );
+      if (!sectorScian && miEmpresa?.sectorScian) {
+        sectorScian = miEmpresa.sectorScian;
+        empresaExiste = true;
+      }
+    } catch (_) {}
   }
 
   let sectorAUsar = sectorScian;
@@ -260,12 +288,12 @@ async function fetchMapaData() {
     }
   }
 
-  const empresas = await transformarDatosPython(datosPython);
-
+  const empresas = await transformarDatosPython(datosPython, miEmpresa);
   const catLimpia = normalizarArray(datosPython.categoria).join(", ") || datosPython.categoria || "";
 
   return {
     empresas,
+    miEmpresa,
     sectorInfo: {
       codigo: datosPython.codigo,
       nombre: datosPython.sector,

@@ -2,11 +2,11 @@
 import React, { useEffect, useMemo } from "react";
 import Map, { Marker, Popup } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { Handshake } from "lucide-react";
 import { normalizarArray } from "../hooks/useMapaRecomendaciones";
 
 const MAPBOX_TOKEN =
   "pk.eyJ1IjoiYWxlOTUxMDE5IiwiYSI6ImNtbDFhOXFkeTA2M2kzZXB0ZXRvanRzaGYifQ.u732kFuNU02xTJs9d43Jbg";
-
 const MAP_STYLE = "mapbox://styles/ale951019/cml19r38j00c401s3fqd4hft0";
 
 const DEFAULT_CENTER = {
@@ -18,12 +18,17 @@ function limpiarTexto(val) {
   return normalizarArray(val).join(", ");
 }
 
-export default function Mapa({ empresas = [], center, zoom = 5 }) {
+export default function Mapa({
+  empresas = [],
+  center,
+  zoom = 5,
+  onConectar,
+  miEmpresa,
+}) {
   const initialViewState = useMemo(() => {
     if (center?.length === 2) {
       return { latitude: center[0], longitude: center[1], zoom };
     }
-
     if (empresas.length > 0) {
       return {
         latitude: Number(empresas[0].lat),
@@ -31,13 +36,12 @@ export default function Mapa({ empresas = [], center, zoom = 5 }) {
         zoom,
       };
     }
-
     return { ...DEFAULT_CENTER, zoom };
   }, [center, empresas, zoom]);
 
   useEffect(() => {
-    console.log("Mapbox GL cargado correctamente");
-  }, []);
+    console.log("Mapbox GL cargado correctamente con", empresas.length, "empresas");
+  }, [empresas.length]);
 
   return (
     <div
@@ -54,7 +58,6 @@ export default function Mapa({ empresas = [], center, zoom = 5 }) {
           empresas.map((e) => {
             const lat = Number(e.lat);
             const lng = Number(e.lng);
-
             const productosTexto = limpiarTexto(e.productos);
             const serviciosTexto = limpiarTexto(e.servicios);
 
@@ -85,6 +88,7 @@ export default function Mapa({ empresas = [], center, zoom = 5 }) {
                       fontSize: "13px",
                       lineHeight: "1.25rem",
                       fontWeight: 500,
+                      minWidth: "160px",
                     }}
                   >
                     <div
@@ -92,6 +96,7 @@ export default function Mapa({ empresas = [], center, zoom = 5 }) {
                         fontWeight: 800,
                         fontSize: "14px",
                         marginBottom: "4px",
+                        color: "#0b1630",
                       }}
                     >
                       {e.nombre}
@@ -111,9 +116,47 @@ export default function Mapa({ empresas = [], center, zoom = 5 }) {
                       </div>
                     )}
 
-                    <div style={{ color: "#475569" }}>
+                    <div style={{ color: "#475569", marginTop: "2px" }}>
                       📍 {e.ciudad}, {e.estado}
                     </div>
+
+                    {/* Botón de conectar integrado en el Popup */}
+                    {onConectar && (
+                      <button
+                        type="button"
+                        onClick={(evt) => {
+                          evt.stopPropagation();
+                          onConectar(e);
+                        }}
+                        style={{
+                          marginTop: "8px",
+                          width: "100%",
+                          padding: "6px 10px",
+                          borderRadius: "8px",
+                          backgroundColor: "#ffd166",
+                          color: "#0f172a",
+                          fontWeight: 700,
+                          fontSize: "12px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: "6px",
+                          border: "none",
+                          cursor: "pointer",
+                          boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
+                          transition: "background-color 0.2s ease",
+                        }}
+                        onMouseEnter={(el) =>
+                          (el.currentTarget.style.backgroundColor = "#facc15")
+                        }
+                        onMouseLeave={(el) =>
+                          (el.currentTarget.style.backgroundColor = "#ffd166")
+                        }
+                      >
+                        <Handshake size={14} />
+                        Conectar
+                      </button>
+                    )}
                   </div>
                 </Popup>
               </React.Fragment>

@@ -13,16 +13,13 @@ import {
   Search,
   Loader2,
   AlertCircle,
-  Download,
   FilterX
 } from "lucide-react";
 import Mapa from "../components/Mapa";
 import FormularioComercioModal from "../components/FormularioComercioModal";
-import VistaSolicitudModal from "../components/VistaSolicitudModal";
 import Layout from "../components/Layout";
 import { useTheme } from "../components/ThemeProvider";
 import { useMapaRecomendaciones, normalizarArray } from "../hooks/useMapaRecomendaciones";
-import { toast } from "sonner";
 
 const COORDENADAS_ESTADOS = {
   "aguascalientes": { lat: 21.8818, lng: -102.2915 },
@@ -105,6 +102,7 @@ export default function MapaPage() {
   } = useMapaRecomendaciones();
 
   const empresasReales = data?.empresas || [];
+  const miEmpresa = data?.miEmpresa || null;
   const sectorInfo = data?.sectorInfo || null;
   const infoMensaje = data?.infoMensaje || null;
   const error = queryError ? queryError.message || t("map.demoBody") : null;
@@ -113,9 +111,48 @@ export default function MapaPage() {
   const ventasRealizadas = 2;
   const restantesPlatino = 2;
 
+  // Filtrado exhaustivo que además garantiza que la propia empresa nunca aparezca
   const empresasFiltradas = useMemo(() => {
     const term = search.trim().toLowerCase();
+
+    let userStorage = null;
+    let empresaStorage = null;
+    try {
+      userStorage = JSON.parse(localStorage.getItem("user") || "null");
+      empresaStorage = JSON.parse(
+        localStorage.getItem("miEmpresa") ||
+          localStorage.getItem("empresa") ||
+          "null"
+      );
+    } catch (_) {}
+
+    const miId = miEmpresa?.id || empresaStorage?.id;
+    const miUserId = miEmpresa?.userId || userStorage?.id;
+    const miNombre = (
+      miEmpresa?.razonSocial ||
+      miEmpresa?.nombre ||
+      empresaStorage?.razonSocial ||
+      empresaStorage?.nombre ||
+      ""
+    )
+      .trim()
+      .toLowerCase();
+
     return empresasReales.filter((e) => {
+      // Excluir propia empresa
+      if (miId && String(e.id) === String(miId)) return false;
+      if (miUserId && e.userId && String(e.userId) === String(miUserId)) return false;
+      if (e.empresaData?.userId && miUserId && String(e.empresaData.userId) === String(miUserId)) return false;
+
+      const empNom = (e.nombre || e.razonSocial || "").trim().toLowerCase();
+      if (
+        miNombre &&
+        empNom &&
+        (empNom === miNombre || empNom.includes(miNombre) || miNombre.includes(empNom))
+      ) {
+        return false;
+      }
+
       const coincideTipo = filterTipo === "Ambos" ? true : e.tipo === filterTipo;
       const coincideSearch =
         !term ||
@@ -125,20 +162,22 @@ export default function MapaPage() {
         (e.ciudad || "").toLowerCase().includes(term) ||
         (e.estado || "").toLowerCase().includes(term) ||
         (e.categoria || "").toLowerCase().includes(term);
+
       return coincideTipo && coincideSearch;
     });
-  }, [filterTipo, search, empresasReales]);
+  }, [filterTipo, search, empresasReales, miEmpresa]);
 
   const sociosPotenciales = empresasFiltradas.length;
 
   const handleConectar = (empresa) => {
-    const prods = empresa.productosLista && empresa.productosLista.length > 0
-      ? empresa.productosLista
-      : normalizarArray(empresa.empresaData?.productos || empresa.productos);
-
-    const servs = empresa.serviciosLista && empresa.serviciosLista.length > 0
-      ? empresa.serviciosLista
-      : normalizarArray(empresa.empresaData?.servicios || empresa.servicios);
+    const prods =
+      empresa.productosLista && empresa.productosLista.length > 0
+        ? empresa.productosLista
+        : normalizarArray(empresa.empresaData?.productos || empresa.productos);
+    const servs =
+      empresa.serviciosLista && empresa.serviciosLista.length > 0
+        ? empresa.serviciosLista
+        : normalizarArray(empresa.empresaData?.servicios || empresa.servicios);
 
     const empresaAdaptada = {
       ...empresa,
@@ -291,12 +330,17 @@ export default function MapaPage() {
                 </div>
                 <div className="p-4">
                   <div className="rounded-2xl overflow-hidden border border-border bg-surface/50">
-                    <Mapa empresas={empresasFiltradas} zoom={5} />
+                    <Mapa
+                      empresas={empresasFiltradas}
+                      zoom={5}
+                      onConectar={handleConectar}
+                      miEmpresa={miEmpresa}
+                    />
                   </div>
                 </div>
               </section>
             )}
-            
+
             {(viewMode === "map" || viewMode === "list") && (
               <section
                 className={`rounded-3xl border border-border bg-surface/60 backdrop-blur-xl shadow-pro overflow-hidden ${
@@ -313,11 +357,11 @@ export default function MapaPage() {
                   </span>
                 </div>
                 <div className="p-4 pr-2 max-h-[560px] overflow-y-auto">
-                  <ListaEmpresas 
-                    empresas={empresasFiltradas} 
-                    onConectar={handleConectar} 
-                    theme={theme} 
-                    t={t} 
+                  <ListaEmpresas
+                    empresas={empresasFiltradas}
+                    onConectar={handleConectar}
+                    theme={theme}
+                    t={t}
                     onClear={handleLimpiarFiltros}
                     isFiltering={search !== "" || filterTipo !== "Ambos"}
                   />
@@ -376,7 +420,6 @@ export default function MapaPage() {
 // ----------------------------------------------------
 // UI COMPONENTS
 // ----------------------------------------------------
-
 function Chip({ label, active, onClick }) {
   return (
     <button
@@ -420,9 +463,6 @@ function StatCard({ icon: Icon, value, label, compact = false, highlight = false
 }
 
 function ListaEmpresas({ empresas, onConectar, theme, t, onClear, isFiltering }) {
-  
-  // empty state amigable
-  
   if (!empresas || empresas.length === 0) {
     return (
       <div className="p-10 flex flex-col items-center justify-center text-center border border-dashed border-border rounded-2xl bg-surface/30">
@@ -433,19 +473,19 @@ function ListaEmpresas({ empresas, onConectar, theme, t, onClear, isFiltering })
             <Users className="w-8 h-8 text-muted" />
           )}
         </div>
-        
+
         <h3 className="text-lg font-bold text-text mb-2">
           {isFiltering ? "No se encontraron coincidencias" : t("map.noResults")}
         </h3>
-        
+
         <p className="text-sm text-muted max-w-sm mb-6">
-          {isFiltering 
-            ? "No hay empresas que coincidan con los filtros actuales. Intenta usar otros términos de búsqueda." 
+          {isFiltering
+            ? "No hay empresas que coincidan con los filtros actuales. Intenta usar otros términos de búsqueda."
             : "Aún no hay empresas en nuestro ecosistema que coincidan con tu código SCIAN. Vuelve pronto o invita a tus socios."}
         </p>
-        
+
         {isFiltering && (
-          <button 
+          <button
             onClick={onClear}
             className="inline-flex items-center gap-2 bg-accent text-slate-900 px-5 py-2.5 rounded-full text-sm font-bold hover:brightness-95 transition shadow-pro"
           >
@@ -463,7 +503,6 @@ function ListaEmpresas({ empresas, onConectar, theme, t, onClear, isFiltering })
         const catTexto = limpiarTexto(e.categoria);
         const servTexto = limpiarTexto(e.servicios);
         const prodTexto = limpiarTexto(e.sector || e.productos);
-
         return (
           <div key={e.id} className="rounded-2xl border border-border bg-surface/60 backdrop-blur-xl shadow-pro p-4">
             <div className="flex items-start justify-between gap-3">
@@ -494,17 +533,17 @@ function ListaEmpresas({ empresas, onConectar, theme, t, onClear, isFiltering })
                   )}
                 </div>
                 <h3 className="mt-1 font-semibold text-text truncate">{e.nombre}</h3>
-                
+
                 <p className="text-sm text-text/80 mt-1">
                   <span className="text-muted">{t("map.sector")}:</span> {prodTexto || 'No especificado'}
                 </p>
-                
+
                 {servTexto && servTexto !== 'No especificado' && (
                   <p className="text-sm text-text/80">
                     <span className="text-muted">{t("map.category")}:</span> {servTexto}
                   </p>
                 )}
-                
+
                 <p className="text-sm text-muted mt-1">{e.ciudad} • {e.estado}</p>
               </div>
               <button

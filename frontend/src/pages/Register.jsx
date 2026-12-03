@@ -179,13 +179,12 @@ export default function Register() {
   });
 
   const handleChange = (field, value) => {
-    setFormData({ ...formData, [field]: value });
+    setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleLogoChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     const { valido, error: valError } = validarImagenSegura(file, 5);
     if (!valido) {
       setError(valError);
@@ -193,7 +192,6 @@ export default function Register() {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-
     setError("");
     handleChange("logo", file);
   };
@@ -292,7 +290,6 @@ export default function Register() {
       }
 
       const userResponse = await userRes.json();
-
       if (!userResponse.success || !userResponse.user?.id) {
         throw new Error(userResponse.message || "Error al crear usuario");
       }
@@ -341,26 +338,23 @@ export default function Register() {
       const todasEmpresas = await empresasRes.json();
       const miEmpresaCreada = todasEmpresas.find((e) => e.userId === userData.id);
 
-      let empresaFinal;
-
       if (miEmpresaCreada) {
         const updateRes = await fetch(`${API_URL}/empresas/${miEmpresaCreada.id}`, {
           method: "PUT",
           body: fd,
         });
         if (!updateRes.ok) throw new Error("Error al actualizar empresa");
-        empresaFinal = await updateRes.json();
       } else {
         const empresaRes = await fetch(`${API_URL}/empresas`, {
           method: "POST",
           body: fd,
         });
         if (!empresaRes.ok) throw new Error("Error al crear empresa");
-        empresaFinal = await empresaRes.json();
       }
 
-      const requiereVerificacion = userResponse.message?.toLowerCase().includes("verifica") 
-        || userResponse.message?.toLowerCase().includes("revisa");
+      const requiereVerificacion =
+        userResponse.message?.toLowerCase().includes("verifica") ||
+        userResponse.message?.toLowerCase().includes("revisa");
 
       if (requiereVerificacion) {
         setSuccess(
@@ -378,9 +372,7 @@ export default function Register() {
               password: formData.password,
             }),
           });
-
           const loginData = await loginRes.json();
-
           if (loginRes.ok && loginData.access_token) {
             localStorage.setItem("token", loginData.access_token);
             if (loginData.refresh_token) {
@@ -466,12 +458,20 @@ export default function Register() {
                 value={formData.rfc}
                 onChange={(v) => handleChange("rfc", v.toUpperCase())}
               />
+
+              {/* Input SCIAN con restricción numérica y máximo 6 dígitos */}
               <Input
                 label="Sector según SCIAN México *"
-                placeholder="0000"
+                placeholder="Ej. 2381 (solo números, hasta 6 dígitos)"
                 value={formData.sectorScian}
-                onChange={(v) => handleChange("sectorScian", v)}
+                onChange={(v) => {
+                  const soloNumeros = v.replace(/\D/g, "").slice(0, 6);
+                  handleChange("sectorScian", soloNumeros);
+                }}
+                maxLength={6}
+                inputMode="numeric"
               />
+
               <Input
                 label="Representante legal *"
                 placeholder="Nombre completo"
@@ -715,7 +715,6 @@ export default function Register() {
                 onChange={handleLogoChange}
               />
             </label>
-
             {formData.logo && (
               <div className="mt-4 flex justify-center">
                 <img
@@ -757,7 +756,6 @@ export default function Register() {
                 onChange={(v) => handleChange("correoLogin", v)}
               />
               <div></div>
-
               <div>
                 <label className="text-white/90 text-sm font-semibold mb-2 block">
                   Contraseña *
@@ -779,7 +777,6 @@ export default function Register() {
                   </button>
                 </div>
               </div>
-
               <div>
                 <label className="text-white/90 text-sm font-semibold mb-2 block">
                   Confirmar contraseña *
@@ -893,7 +890,7 @@ function Section({ icon, title, children }) {
   );
 }
 
-function Input({ label, value, onChange, type = "text", placeholder = "" }) {
+function Input({ label, value, onChange, type = "text", placeholder = "", maxLength, inputMode }) {
   return (
     <div>
       <label className="text-white/90 text-sm font-semibold mb-2 block">
@@ -904,6 +901,8 @@ function Input({ label, value, onChange, type = "text", placeholder = "" }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        maxLength={maxLength}
+        inputMode={inputMode}
         className="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-yellow-400/50"
       />
     </div>

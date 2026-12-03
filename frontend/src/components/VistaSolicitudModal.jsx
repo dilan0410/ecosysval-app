@@ -24,7 +24,6 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
     solicitud.empresaEmisora ||
     solicitud.empresa ||
     "Empresa solicitante";
-
   const destino =
     solicitud.empresaDestino ||
     "Tu empresa";
@@ -38,19 +37,6 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
         });
       }
 
-      toast.success("Solicitud aceptada. Redirigiendo al chat...", {
-        style: {
-          background: "#22c55e",
-          color: "white",
-          border: "none",
-          fontWeight: 600,
-        },
-        icon: <CheckCircle className="w-5 h-5 text-white" />,
-      });
-
-      onEstadoCambiado?.("aceptada");
-      onClose?.();
-
       const targetUserId =
         solicitud.empresaEmisoraId ||
         solicitud.empresaData?.userId ||
@@ -62,7 +48,6 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
         null;
 
       try {
-        // 1) Si el string guardado parece ser user name, buscar empresa por userId
         if (targetUserId) {
           const res = await api.get("/empresas");
           const lista = Array.isArray(res.data) ? res.data : res.data?.data || [];
@@ -77,19 +62,58 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
         console.warn("No se pudo resolver razón social del emisor:", err);
       }
 
-      if (!nombreEmpresaA) nombreEmpresaA = "su empresa";
+      if (!nombreEmpresaA) nombreEmpresaA = emisor;
 
-      const productoTxt = solicitud.producto || "su producto/servicio";
-      const tipoTxt = solicitud.transaccion || "compra";
-
-      const msgBase = `Hola equipo de ${nombreEmpresaA}, hemos aceptado su solicitud de ${tipoTxt} referente a: ${productoTxt}. ¿Podemos coordinar los detalles?`;
-
-      navigate("/mensajes", {
-        state: {
-          targetUserId,
-          targetName: nombreEmpresaA,
-          prefilledMessage: msgBase,
+      // Estructura de la empresa aceptada para mostrar en el Marketplace
+      const empresaAceptada = {
+        id: solicitud.id || Date.now(),
+        nombre: solicitud.producto || "Producto / Servicio en convenio",
+        tipo: solicitud.transaccion === "venta" ? "Venta" : "Compra",
+        categoria: solicitud.categoria || "Comercio B2B",
+        incoterm: "FOB",
+        rating: 5.0,
+        precioBase: solicitud.precio || 0,
+        moneda: "MXN",
+        unidad:
+          solicitud.unidad && solicitud.unidad !== "Ninguna"
+            ? `${solicitud.cantidad || 1} ${solicitud.unidad}`
+            : solicitud.cantidad || "1 unidad",
+        descripcion: solicitud.descripcion || "",
+        proveedor: {
+          nombre: nombreEmpresaA,
+          ciudad: solicitud.empresaData?.estado || "México",
+          estado: solicitud.empresaData?.estado || "Nacional",
+          verificado: true,
         },
+        fechaConexion: new Date().toISOString(),
+      };
+
+      // Guardar en localStorage para persistencia
+      try {
+        localStorage.setItem("empresaConectada", JSON.stringify(empresaAceptada));
+        const prev = JSON.parse(localStorage.getItem("conexionesAceptadas") || "[]");
+        const filtradas = Array.isArray(prev) ? prev.filter((item) => item.id !== empresaAceptada.id) : [];
+        localStorage.setItem("conexionesAceptadas", JSON.stringify([empresaAceptada, ...filtradas]));
+      } catch (stErr) {
+        console.warn("Error guardando en localStorage:", stErr);
+      }
+
+      toast.success("¡Conexión aceptada exitosamente! Redirigiendo al Marketplace...", {
+        style: {
+          background: "#22c55e",
+          color: "white",
+          border: "none",
+          fontWeight: 600,
+        },
+        icon: <CheckCircle className="w-5 h-5 text-white" />,
+      });
+
+      onEstadoCambiado?.("aceptada");
+      onClose?.();
+
+      // Redirección directa a /ecommerce/marketplace
+      navigate("/ecommerce/marketplace", {
+        state: { empresaConectada: empresaAceptada },
       });
     } catch (error) {
       console.error("Error al aceptar solicitud:", error);
@@ -135,7 +159,6 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
           <h3 className="text-base font-bold mb-4 text-white">
             ¿Por qué rechazas la conexión? (Puedes seleccionar más de una opción)
           </h3>
-
           <div className="space-y-3 mb-5">
             <label className="flex items-center gap-3 cursor-pointer text-sm text-white/90">
               <input
@@ -148,7 +171,6 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
               />
               En este momento no me interesa
             </label>
-
             <label className="flex items-center gap-3 cursor-pointer text-sm text-white/90">
               <input
                 type="checkbox"
@@ -163,7 +185,6 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
               />
               Mi inventario está lleno / No tengo inventario disponible
             </label>
-
             <div className="pt-1">
               <label className="font-semibold text-xs text-white/70 block mb-1.5">
                 Otra razón
@@ -179,7 +200,6 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
               />
             </div>
           </div>
-
           <div className="flex justify-between gap-3">
             <button
               type="button"
@@ -215,7 +235,6 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
         >
           <XCircle className="w-5 h-5" />
         </button>
-
         <div className="p-5 sm:p-6">
           <h2 className="text-lg font-bold text-white mb-1">
             Solicitud de conexión
@@ -276,7 +295,7 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
               type="button"
               onClick={handleAceptar}
               disabled={loading}
-              className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-50"
+              className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-50 shadow-lg"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Aceptar conexión
             </button>
