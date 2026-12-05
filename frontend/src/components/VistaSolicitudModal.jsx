@@ -47,6 +47,8 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
         solicitud.empresaData?.razonSocial ||
         null;
 
+      let empresaCompleta = solicitud.empresaData || null;
+
       try {
         if (targetUserId) {
           const res = await api.get("/empresas");
@@ -56,6 +58,7 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
           );
           if (emp?.razonSocial) {
             nombreEmpresaA = emp.razonSocial;
+            empresaCompleta = emp;
           }
         }
       } catch (err) {
@@ -64,13 +67,18 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
 
       if (!nombreEmpresaA) nombreEmpresaA = emisor;
 
-      // Estructura de la empresa aceptada para mostrar en el Marketplace
+      // Estructura completa compatible con Marketplace y Cotizaciones
       const empresaAceptada = {
         id: solicitud.id || Date.now(),
         nombre: solicitud.producto || "Producto / Servicio en convenio",
+        razonSocial: nombreEmpresaA,
+        rfc: empresaCompleta?.rfc || solicitud.rfc || "RFC No especificado",
+        sector: empresaCompleta?.sectorScian || solicitud.categoria || "Comercio B2B",
+        sectorScian: empresaCompleta?.sectorScian || "",
         tipo: solicitud.transaccion === "venta" ? "Venta" : "Compra",
         categoria: solicitud.categoria || "Comercio B2B",
-        incoterm: "FOB",
+        incoterms: solicitud.incoterms || "FOB",
+        incoterm: solicitud.incoterms || "FOB",
         rating: 5.0,
         precioBase: solicitud.precio || 0,
         moneda: "MXN",
@@ -79,16 +87,22 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
             ? `${solicitud.cantidad || 1} ${solicitud.unidad}`
             : solicitud.cantidad || "1 unidad",
         descripcion: solicitud.descripcion || "",
+        ubicacion: empresaCompleta?.estado || solicitud.empresaData?.estado || "México",
+        pais: empresaCompleta?.pais || "México",
+        correo: empresaCompleta?.correo || solicitud.empresaData?.correo || "contacto@aliadob2b.com",
+        productos: Array.isArray(empresaCompleta?.productos) && empresaCompleta.productos.length > 0
+          ? empresaCompleta.productos
+          : [solicitud.producto || "Insumo / Producto B2B"],
         proveedor: {
           nombre: nombreEmpresaA,
-          ciudad: solicitud.empresaData?.estado || "México",
-          estado: solicitud.empresaData?.estado || "Nacional",
+          ciudad: empresaCompleta?.estado || solicitud.empresaData?.estado || "México",
+          estado: empresaCompleta?.estado || solicitud.empresaData?.estado || "Nacional",
           verificado: true,
         },
         fechaConexion: new Date().toISOString(),
       };
 
-      // Guardar en localStorage para persistencia
+      // Guardar en localStorage para que quede en el historial del Marketplace
       try {
         localStorage.setItem("empresaConectada", JSON.stringify(empresaAceptada));
         const prev = JSON.parse(localStorage.getItem("conexionesAceptadas") || "[]");
@@ -98,7 +112,7 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
         console.warn("Error guardando en localStorage:", stErr);
       }
 
-      toast.success("¡Conexión aceptada exitosamente! Redirigiendo al Marketplace...", {
+      toast.success("¡Conexión aceptada exitosamente! Redirigiendo a Cotizaciones...", {
         style: {
           background: "#22c55e",
           color: "white",
@@ -111,8 +125,8 @@ export default function VistaSolicitudModal({ solicitud, onClose, onEstadoCambia
       onEstadoCambiado?.("aceptada");
       onClose?.();
 
-      // Redirección directa a /ecommerce/marketplace
-      navigate("/ecommerce/marketplace", {
+      // Redirección a Cotizaciones con los datos de la empresa aceptada
+      navigate("/ecommerce/cotizaciones", {
         state: { empresaConectada: empresaAceptada },
       });
     } catch (error) {

@@ -107,9 +107,9 @@ export default function MapaPage() {
   const infoMensaje = data?.infoMensaje || null;
   const error = queryError ? queryError.message || t("map.demoBody") : null;
 
-  const comprasRealizadas = 1;
-  const ventasRealizadas = 2;
-  const restantesPlatino = 2;
+  const comprasRealizadas = 0;
+  const ventasRealizadas = 0;
+  const restantesPlatino = 12;
 
   // Filtrado exhaustivo que además garantiza que la propia empresa nunca aparezca
   const empresasFiltradas = useMemo(() => {

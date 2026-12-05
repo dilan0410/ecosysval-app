@@ -13,38 +13,38 @@ export default function SidebarMenu({ isOpen = false, onClose, onItemClick }) {
   const menuItems = useMemo(
     () => [
       { labelKey: "nav.home", route: "/inicio", icon: "/icons/inicio.png" },
-      { labelKey: "nav.myPosts", route: "/profile", icon: "/icons/mis-publicaciones.png" },
       { labelKey: "nav.companyProfile", route: "/perfil", icon: "/icons/mi-perfil.png" },
       { labelKey: "nav.mapPosition", route: "/mapa", icon: "/icons/mapa.png" },
-      { labelKey: "nav.businessGroups", route: "/grupos", icon: "/icons/grupos-empresariales.png" },
-      { labelKey: "nav.jobOffers", route: "/empleos", icon: "/icons/oferta-de-empleo.png" },
+      { labelKey: "nav.courses", route: "/cursos", icon: "/icons/cursos-certificaciones.png" },
+      { labelKey: "nav.messages", route: "/mensajes", icon: "/icons/mensajes.png" },
+      { labelKey: "nav.myPosts", route: "/profile", icon: "/icons/mis-publicaciones.png" },
 
       { type: "divider", labelKey: "nav.growth" },
 
-      { labelKey: "nav.courses", route: "/cursos", icon: "/icons/cursos-certificaciones.png" },
-      { labelKey: "nav.rewards", route: "/recompensas", icon: "/icons/recompensas.png" },
       { labelKey: "nav.worldTop", route: "/top-mundial", icon: "/icons/top-mundial.png" },
+      { labelKey: "nav.trends", route: "/tendencias", icon: "/icons/tendencias-mercado.png" },
+      { labelKey: "nav.explore", route: "/explorar", icon: "/icons/contactos.png" },
+      { labelKey: "nav.businessGroups", route: "/grupos", icon: "/icons/grupos-empresariales.png" },
 
       { type: "divider", labelKey: "nav.business" },
 
-      { labelKey: "nav.financialTools", route: "/herramientas-financieras", icon: "/icons/herramientas-financieras.png" },
       { labelKey: "nav.ecommerce", route: "/ecommerce", icon: "/icons/e-commerce.png" },
       { labelKey: "nav.opportunities", route: "/oportunidades", icon: "/icons/buzon-oportunidades.png" },
+      { labelKey: "nav.events", route: "/eventos", icon: "/icons/foros.png" },
       { labelKey: "nav.alliances", route: "/alianzas", icon: "/icons/alianzas-colaboraciones.png" },
-      { labelKey: "nav.trends", route: "/tendencias", icon: "/icons/tendencias-mercado.png" },
+      { labelKey: "nav.rewards", route: "/recompensas", icon: "/icons/recompensas.png" },
 
       { type: "divider", labelKey: "nav.network" },
 
-      { labelKey: "nav.explore", route: "/explorar", icon: "/icons/contactos.png" },
       { labelKey: "nav.recommendations", route: "/recomendaciones", icon: "/icons/recomendaciones.png" },
-      { labelKey: "nav.favorites", route: "/favoritos", icon: "/icons/favoritos.png" },
-      { labelKey: "nav.contacts", route: "/contactos", icon: "/icons/contactos.png" },
-      { labelKey: "nav.events", route: "/eventos", icon: "/icons/foros.png" },
-      { labelKey: "nav.messages", route: "/mensajes", icon: "/icons/mensajes.png" },
 
       { type: "divider", labelKey: "nav.system" },
 
+      { labelKey: "nav.contacts", route: "/contactos", icon: "/icons/contactos.png" },
+      { labelKey: "nav.favorites", route: "/favoritos", icon: "/icons/favoritos.png" },
+      { labelKey: "nav.financialTools", route: "/herramientas-financieras", icon: "/icons/herramientas-financieras.png" },
       { labelKey: "nav.settings", route: "/ajustes", icon: "/icons/ajustes.png" },
+      { labelKey: "nav.jobOffers", route: "/empleos", icon: "/icons/oferta-de-empleo.png" },
     ],
     []
   );
